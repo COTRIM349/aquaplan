@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaPlan — Gestão de Demanda Elétrica</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3b82f6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AquaPlan">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --accent: #3b82f6;
+    --accent2: #60a5fa;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --red-soft: rgba(239,68,68,0.15);
+    --km1: #3b82f6;
+    --km2: #8b5cf6;
+    --rdm: #22c55e;
+    --pump: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border2);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), #1d4ed8);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .clock {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--bg3);
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  .btn-all, .btn-none {
+    font-size: 12px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+
+  .btn-all { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-all:hover { background: #2563eb; }
+  .btn-none { background: transparent; color: var(--muted); }
+  .btn-none:hover { background: var(--bg3); color: var(--text); }
+
+  /* ── LAYOUT ── */
+  .main {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    height: calc(100vh - 61px);
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg3) transparent;
+  }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--bg2);
+    z-index: 10;
+  }
+
+  .stab {
+    flex: 1;
+    padding: 12px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    color: var(--muted);
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .stab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .stab:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.03); }
+
+  .stab .dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  .sidebar-section {
+    padding: 14px;
+    display: none;
+  }
+
+  .sidebar-section.active { display: block; }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 10px 0 7px;
+  }
+
+  .section-label:first-child { margin-top: 0; }
+
+  /* ── PIVOT GRID ── */
+  .pv-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .pv-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s;
+    user-select: none;
+  }
+
+  .pv-btn:hover { border-color: var(--border2); background: #1f2d45; }
+
+  .pv-btn.on {
+    background: rgba(59,130,246,0.2);
+    border-color: var(--accent);
+    color: var(--accent2);
+  }
+
+  .pv-num { font-size: 11px; font-weight: 600; display: block; }
+  .pv-kw { font-size: 9px; color: var(--muted); display: block; margin-top: 1px; }
+  .pv-btn.on .pv-kw { color: var(--accent2); opacity: 0.7; }
+
+  /* Cor por setor no estado on */
+  .pv-btn.on[data-setor="KM2"] { background: rgba(139,92,246,0.2); border-color: var(--km2); color: #a78bfa; }
+  .pv-btn.on[data-setor="KM2"] .pv-kw { color: #a78bfa; }
+  .pv-btn.on[data-setor="RDM1"],
+  .pv-btn.on[data-setor="RDM2"] { background: rgba(34,197,94,0.15); border-color: var(--rdm); color: #4ade80; }
+  .pv-btn.on[data-setor="RDM1"] .pv-kw,
+  .pv-btn.on[data-setor="RDM2"] .pv-kw { color: #4ade80; }
+
+  /* ── PUMP CARD ── */
+  .pump-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+  }
+
+  .pump-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .pump-name { font-size: 12px; font-weight: 600; }
+
+  .pump-info { font-size: 10px; color: var(--muted); }
+
+  .pump-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pump-row label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  .pump-row input[type=range] {
+    flex: 1;
+    accent-color: var(--pump);
+    height: 4px;
+  }
+
+  .pump-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--pump);
+    white-space: nowrap;
+    min-width: 90px;
+    text-align: right;
+  }
+
+  /* ── CONTENT ── */
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 20px 24px;
+    gap: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg3) transparent;
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .kpi-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .kpi-card.kpi-blue::before { background: var(--km1); }
+  .kpi-card.kpi-purple::before { background: var(--km2); }
+  .kpi-card.kpi-green::before { background: var(--rdm); }
+  .kpi-card.kpi-total::before { background: linear-gradient(90deg, var(--km1), var(--km2), var(--rdm)); }
+
+  .kpi-label { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
+
+  .kpi-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .kpi-sub { font-size: 11px; color: var(--muted); }
+
+  .kpi-pct {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .kpi-ok .kpi-pct { background: rgba(34,197,94,0.15); color: var(--green); }
+  .kpi-warn .kpi-pct { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .kpi-danger .kpi-pct { background: var(--red-soft); color: var(--red); }
+  .kpi-ok .kpi-value { color: var(--text); }
+  .kpi-warn .kpi-value { color: var(--amber); }
+  .kpi-danger .kpi-value { color: var(--red); }
+
+  /* ── DEMAND GAUGES ── */
+  .gauges-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .gauge-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    transition: border-color 0.2s;
+  }
+
+  .gauge-card.danger { border-color: rgba(239,68,68,0.4); }
+  .gauge-card.warn { border-color: rgba(245,158,11,0.35); }
+
+  .gauge-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+
+  .gauge-contract {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .gauge-limit {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .gauge-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 5px;
+    font-weight: 500;
+  }
+
+  .gauge-ok .gauge-badge { background: rgba(34,197,94,0.15); color: var(--green); }
+  .gauge-warn .gauge-badge { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .gauge-danger .gauge-badge { background: var(--red-soft); color: var(--red); }
+
+  .gauge-bar-wrap {
+    background: rgba(255,255,255,0.05);
+    border-radius: 6px;
+    height: 10px;
+    overflow: visible;
+    position: relative;
+    margin-bottom: 10px;
+  }
+
+  .gauge-fill {
+    height: 10px;
+    border-radius: 6px;
+    transition: width 0.2s ease;
+    position: relative;
+  }
+
+  .gauge-ok .gauge-fill { background: linear-gradient(90deg, #166534, var(--green)); }
+  .gauge-warn .gauge-fill { background: linear-gradient(90deg, #92400e, var(--amber)); }
+  .gauge-danger .gauge-fill { background: linear-gradient(90deg, #991b1b, var(--red)); box-shadow: 0 0 12px rgba(239,68,68,0.4); }
+
+  .gauge-breakdown {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .gauge-breakdown span { display: flex; align-items: center; gap: 5px; }
+  .gauge-breakdown .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── CHART ── */
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  .chart-wrap { position: relative; height: 280px; }
+
+  /* ── ALERT BANNER ── */
+  .alert-banner {
+    background: var(--red-soft);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--red);
+    display: none;
+  }
+
+  .alert-banner.show { display: flex; }
+  .alert-banner b { font-weight: 600; }
+
+  /* ── RESUMO TABLE ── */
+  .resumo-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .resumo-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+
+  .pv-list-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pv-list-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .pv-list-contract {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .pv-list-km1 { background: rgba(59,130,246,0.15); color: var(--km1); }
+  .pv-list-km2 { background: rgba(139,92,246,0.15); color: var(--km2); }
+  .pv-list-rdm { background: rgba(34,197,94,0.15); color: var(--rdm); }
+
+  .pv-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pv-chip {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .pv-chip:hover { border-color: var(--border2); color: var(--text); cursor: pointer; }
+
+  .none-text { font-size: 12px; color: var(--muted); font-style: italic; }
+
+  /* ── PUMP SUMMARY ── */
+  .pump-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .pump-sum-row {
+    display: flex;
+    justify-content: space-between;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .pump-sum-name { color: var(--muted); }
+
+  .pump-sum-val {
+    font-family: 'DM Mono', monospace;
+    color: var(--pump);
+    font-weight: 500;
+  }
+
+  /* ── SCROLLBARS ── */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .pulse { animation: pulse 2s infinite; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .gauges-row { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { height: auto; max-height: 50vh; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">💧</div>
+    <div>
+      <div class="logo-text">AquaPlan</div>
+      <div class="logo-sub">Gestão de Demanda Elétrica — Karitel / RDM</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="clock" id="clock">--:--:--</div>
+    <button class="btn-all" onclick="toggleAll(true)">Ligar Tudo</button>
+    <button class="btn-none" onclick="toggleAll(false)">Desligar Tudo</button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="stab active" onclick="showTab('km1',this)">
+        <span class="dot" style="background:var(--km1)"></span>KM1
+      </button>
+      <button class="stab" onclick="showTab('km2',this)">
+        <span class="dot" style="background:var(--km2)"></span>KM2
+      </button>
+      <button class="stab" onclick="showTab('rdm',this)">
+        <span class="dot" style="background:var(--rdm)"></span>RDM
+      </button>
+    </div>
+
+    <!-- KM1 -->
+    <div class="sidebar-section active" id="sec-km1">
+      <div class="section-label">Módulo 01 — P1 a P34</div>
+      <div class="pv-grid" id="grid-km1m1"></div>
+      <div class="section-label">Módulo 02 — P35–40, P45–49</div>
+      <div class="pv-grid" id="grid-km1m2"></div>
+      <div class="section-label">Bombeamento — Módulo 01</div>
+      <div id="pumps-km1m1"></div>
+    </div>
+
+    <!-- KM2 -->
+    <div class="sidebar-section" id="sec-km2">
+      <div class="section-label">Módulo 02 — P41–43, P52, P73–74</div>
+      <div class="pv-grid" id="grid-km2m2"></div>
+      <div class="section-label">Módulo 03 — P44 a P72</div>
+      <div class="pv-grid" id="grid-km2m3"></div>
+      <div class="section-label">Bombeamento — Módulo 02</div>
+      <div id="pumps-km2m2"></div>
+    </div>
+
+    <!-- RDM -->
+    <div class="sidebar-section" id="sec-rdm">
+      <div class="section-label">Módulo 01 — P101 a P110</div>
+      <div class="pv-grid" id="grid-rdm1"></div>
+      <div class="section-label">Módulo 02 — P112 a P133</div>
+      <div class="pv-grid" id="grid-rdm2"></div>
+      <div class="section-label">Bombeamento — Módulo 01</div>
+      <div id="pumps-rdm1"></div>
+      <div class="section-label">Bombeamento — Módulo 02</div>
+      <div id="pumps-rdm2"></div>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <main class="content">
+
+    <!-- ALERT -->
+    <div class="alert-banner" id="alert-banner">
+      <span style="font-size:18px" class="pulse">⚠</span>
+      <span id="alert-text">Demanda ultrapassa o contrato — risco de multa!</span>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-row">
+      <div class="kpi-card kpi-total" id="kpi-total">
+        <div class="kpi-label">Demanda Total</div>
+        <div class="kpi-value" id="kv-total">0</div>
+        <div class="kpi-sub">kW instantâneo</div>
+        <div class="kpi-pct" id="kp-total">0%</div>
+      </div>
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-label">Pivôs Ligados</div>
+        <div class="kpi-value" style="color:var(--accent2)" id="kv-pvs">0</div>
+        <div class="kpi-sub">unidades ativas</div>
+      </div>
+      <div class="kpi-card kpi-green">
+        <div class="kpi-label">Bombas Ligadas</div>
+        <div class="kpi-value" style="color:var(--green)" id="kv-bms">0</div>
+        <div class="kpi-sub">unidades ativas</div>
+      </div>
+      <div class="kpi-card kpi-purple">
+        <div class="kpi-label">Potência Disponível</div>
+        <div class="kpi-value" style="color:#a78bfa" id="kv-marg">22.100</div>
+        <div class="kpi-sub">kW de folga</div>
+      </div>
+    </div>
+
+    <!-- GAUGE CARDS -->
+    <div class="gauges-row">
+      <div class="gauge-card gauge-ok" id="gc-km1">
+        <div class="gauge-header">
+          <div>
+            <div class="gauge-contract" style="color:var(--km1)">KM1</div>
+            <div class="gauge-limit">Limite: 9.500 kW</div>
+          </div>
+          <div class="gauge-badge" id="gb-km1">0 kW</div>
+        </div>
+        <div class="gauge-bar-wrap">
+          <div class="gauge-fill" id="gf-km1" style="width:0%"></div>
+        </div>
+        <div class="gauge-breakdown">
+          <span><span class="dot" style="background:var(--km1)"></span><span id="gd-km1-pv">Pivôs: 0 kW</span></span>
+          <span><span class="dot" style="background:var(--pump)"></span><span id="gd-km1-bm">Bomb.: 0 kW</span></span>
+          <span style="margin-left:auto"><span id="gd-km1-pct" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">0%</span></span>
+        </div>
+      </div>
+
+      <div class="gauge-card gauge-ok" id="gc-km2">
+        <div class="gauge-header">
+          <div>
+            <div class="gauge-contract" style="color:var(--km2)">KM2</div>
+            <div class="gauge-limit">Limite: 8.800 kW</div>
+          </div>
+          <div class="gauge-badge" id="gb-km2">0 kW</div>
+        </div>
+        <div class="gauge-bar-wrap">
+          <div class="gauge-fill" id="gf-km2" style="width:0%"></div>
+        </div>
+        <div class="gauge-breakdown">
+          <span><span class="dot" style="background:var(--km2)"></span><span id="gd-km2-pv">Pivôs: 0 kW</span></span>
+          <span><span class="dot" style="background:var(--pump)"></span><span id="gd-km2-bm">Bomb.: 0 kW</span></span>
+          <span style="margin-left:auto"><span id="gd-km2-pct" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">0%</span></span>
+        </div>
+      </div>
+
+      <div class="gauge-card gauge-ok" id="gc-rdm">
+        <div class="gauge-header">
+          <div>
+            <div class="gauge-contract" style="color:var(--rdm)">RDM</div>
+            <div class="gauge-limit">Limite: 3.800 kW</div>
+          </div>
+          <div class="gauge-badge" id="gb-rdm">0 kW</div>
+        </div>
+        <div class="gauge-bar-wrap">
+          <div class="gauge-fill" id="gf-rdm" style="width:0%"></div>
+        </div>
+        <div class="gauge-breakdown">
+          <span><span class="dot" style="background:var(--rdm)"></span><span id="gd-rdm-pv">Pivôs: 0 kW</span></span>
+          <span><span class="dot" style="background:var(--pump)"></span><span id="gd-rdm-bm">Bomb.: 0 kW</span></span>
+          <span style="margin-left:auto"><span id="gd-rdm-pct" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">0%</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHART -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Demanda Instantânea por Contrato</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--km1)"></div> KM1</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--km2)"></div> KM2</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--rdm)"></div> RDM</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--pump)"></div> Bombeamento</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red);border-radius:0"></div> Limite</div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="main-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- RESUMO -->
+    <div class="resumo-card">
+      <div class="resumo-title">Pivôs Ativos por Contrato</div>
+      <div class="pv-list-wrap">
+        <div class="pv-list-row">
+          <span class="pv-list-contract pv-list-km1">KM1</span>
+          <div class="pv-chips" id="chips-km1"></div>
+        </div>
+        <div class="pv-list-row">
+          <span class="pv-list-contract pv-list-km2">KM2</span>
+          <div class="pv-chips" id="chips-km2"></div>
+        </div>
+        <div class="pv-list-row">
+          <span class="pv-list-contract pv-list-rdm">RDM</span>
+          <div class="pv-chips" id="chips-rdm"></div>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:10px;font-style:italic;border-top:1px solid var(--border);padding-top:10px">
+        Bombas ativas:
+        <span id="pump-summary-inline"></span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
+var PIVOTS=[
+  {n:1,setor:'KM1',mod:'M01',kw:147.1},{n:2,setor:'KM1',mod:'M01',kw:147.1},{n:3,setor:'KM1',mod:'M01',kw:147.1},
+  {n:4,setor:'KM1',mod:'M01',kw:91.94},{n:5,setor:'KM1',mod:'M01',kw:183.88},{n:6,setor:'KM1',mod:'M01',kw:183.88},
+  {n:7,setor:'KM1',mod:'M01',kw:183.88},{n:8,setor:'KM1',mod:'M01',kw:183.88},{n:9,setor:'KM1',mod:'M01',kw:147.1},
+  {n:10,setor:'KM1',mod:'M01',kw:183.88},{n:11,setor:'KM1',mod:'M01',kw:147.1},{n:12,setor:'KM1',mod:'M01',kw:183.88},
+  {n:13,setor:'KM1',mod:'M01',kw:91.94},{n:14,setor:'KM1',mod:'M01',kw:183.88},{n:15,setor:'KM1',mod:'M01',kw:147.1},
+  {n:16,setor:'KM1',mod:'M01',kw:128.71},{n:17,setor:'KM1',mod:'M01',kw:147.1},{n:18,setor:'KM1',mod:'M01',kw:128.71},
+  {n:19,setor:'KM1',mod:'M01',kw:147.1},{n:20,setor:'KM1',mod:'M01',kw:183.88},{n:21,setor:'KM1',mod:'M01',kw:147.1},
+  {n:22,setor:'KM1',mod:'M01',kw:147.1},{n:23,setor:'KM1',mod:'M01',kw:147.1},{n:24,setor:'KM1',mod:'M01',kw:183.88},
+  {n:25,setor:'KM1',mod:'M01',kw:110.32},{n:26,setor:'KM1',mod:'M01',kw:183.88},{n:27,setor:'KM1',mod:'M01',kw:128.71},
+  {n:28,setor:'KM1',mod:'M01',kw:147.1},{n:29,setor:'KM1',mod:'M01',kw:128.71},{n:30,setor:'KM1',mod:'M01',kw:128.71},
+  {n:31,setor:'KM1',mod:'M01',kw:73.55},{n:32,setor:'KM1',mod:'M01',kw:110.32},{n:33,setor:'KM1',mod:'M01',kw:110.32},
+  {n:34,setor:'KM1',mod:'M01',kw:91.94},
+  {n:35,setor:'KM1',mod:'M02',kw:183.88},{n:36,setor:'KM1',mod:'M02',kw:183.88},{n:37,setor:'KM1',mod:'M02',kw:183.88},
+  {n:38,setor:'KM1',mod:'M02',kw:183.88},{n:39,setor:'KM1',mod:'M02',kw:110.32},{n:40,setor:'KM1',mod:'M02',kw:183.88},
+  {n:45,setor:'KM1',mod:'M02',kw:110.32},{n:46,setor:'KM1',mod:'M02',kw:183.88},{n:47,setor:'KM1',mod:'M02',kw:220.65},
+  {n:48,setor:'KM1',mod:'M02',kw:183.88},{n:49,setor:'KM1',mod:'M02',kw:147.1},
+  {n:41,setor:'KM2',mod:'M02',kw:147.1},{n:42,setor:'KM2',mod:'M02',kw:110.32},{n:43,setor:'KM2',mod:'M02',kw:147.1},
+  {n:52,setor:'KM2',mod:'M02',kw:185.35},{n:73,setor:'KM2',mod:'M02',kw:220.65},{n:74,setor:'KM2',mod:'M02',kw:220.65},
+  {n:44,setor:'KM2',mod:'M03',kw:55.16},{n:50,setor:'KM2',mod:'M03',kw:110.32},{n:51,setor:'KM2',mod:'M03',kw:110.32},
+  {n:53,setor:'KM2',mod:'M03',kw:110.32},{n:54,setor:'KM2',mod:'M03',kw:110.32},{n:55,setor:'KM2',mod:'M03',kw:183.88},
+  {n:56,setor:'KM2',mod:'M03',kw:128.71},{n:57,setor:'KM2',mod:'M03',kw:147.1},{n:58,setor:'KM2',mod:'M03',kw:128.71},
+  {n:59,setor:'KM2',mod:'M03',kw:128.71},{n:60,setor:'KM2',mod:'M03',kw:128.71},{n:61,setor:'KM2',mod:'M03',kw:128.71},
+  {n:62,setor:'KM2',mod:'M03',kw:128.71},{n:63,setor:'KM2',mod:'M03',kw:4.51},{n:64,setor:'KM2',mod:'M03',kw:3.46},
+  {n:65,setor:'KM2',mod:'M03',kw:8.48},{n:66,setor:'KM2',mod:'M03',kw:91.94},{n:67,setor:'KM2',mod:'M03',kw:73.55},
+  {n:68,setor:'KM2',mod:'M03',kw:73.55},{n:69,setor:'KM2',mod:'M03',kw:55.16},{n:70,setor:'KM2',mod:'M03',kw:128.71},
+  {n:71,setor:'KM2',mod:'M03',kw:29.42},{n:72,setor:'KM2',mod:'M03',kw:110.32},
+  {n:101,setor:'RDM1',mod:'RDM1',kw:110.32},{n:102,setor:'RDM1',mod:'RDM1',kw:91.94},{n:103,setor:'RDM1',mod:'RDM1',kw:73.55},
+  {n:104,setor:'RDM1',mod:'RDM1',kw:73.55},{n:110,setor:'RDM1',mod:'RDM1',kw:91.94},
+  {n:105,setor:'RDM2',mod:'RDM1',kw:73.55},{n:106,setor:'RDM2',mod:'RDM1',kw:73.55},{n:107,setor:'RDM2',mod:'RDM1',kw:91.94},
+  {n:108,setor:'RDM2',mod:'RDM1',kw:73.55},{n:109,setor:'RDM2',mod:'RDM1',kw:91.94},
+  {n:112,setor:'RDM2',mod:'RDM2',kw:128.71},{n:113,setor:'RDM2',mod:'RDM2',kw:128.71},{n:114,setor:'RDM2',mod:'RDM2',kw:110.32},
+  {n:115,setor:'RDM2',mod:'RDM2',kw:128.71},{n:116,setor:'RDM2',mod:'RDM2',kw:128.71},{n:117,setor:'RDM2',mod:'RDM2',kw:128.71},
+  {n:118,setor:'RDM2',mod:'RDM2',kw:128.71},{n:119,setor:'RDM2',mod:'RDM2',kw:128.71},{n:120,setor:'RDM2',mod:'RDM2',kw:147.1},
+  {n:121,setor:'RDM2',mod:'RDM2',kw:128.71},{n:122,setor:'RDM2',mod:'RDM2',kw:147.1},{n:123,setor:'RDM2',mod:'RDM2',kw:128.71},
+  {n:124,setor:'RDM2',mod:'RDM2',kw:128.71},{n:125,setor:'RDM2',mod:'RDM2',kw:128.71},{n:126,setor:'RDM2',mod:'RDM2',kw:128.71},
+  {n:127,setor:'RDM2',mod:'RDM2',kw:147.1},{n:128,setor:'RDM2',mod:'RDM2',kw:128.71},{n:129,setor:'RDM2',mod:'RDM2',kw:147.1},
+  {n:130,setor:'RDM2',mod:'RDM2',kw:147.1},{n:131,setor:'RDM2',mod:'RDM2',kw:147.1},{n:132,setor:'RDM2',mod:'RDM2',kw:147.1},
+  {n:133,setor:'RDM2',mod:'RDM2',kw:147.1}
+];
+
+var STATIONS={
+  km1m1:[
+    {id:'prim01',name:'Primavera 01',total:3,kw_b:184},
+    {id:'prim02',name:'Primavera 02',total:5,kw_b:184},
+    {id:'bomnome',name:'Bom Nome',total:12,kw_b:184},
+    {id:'prim03',name:'Primavera 03',total:7,kw_b:147},
+    {id:'unif45',name:'Unificada 4/5',total:14,kw_b:368},
+  ],
+  km2m2:[
+    {id:'garfo',name:'Garfo',total:10,kw_b:184},
+    {id:'karitel',name:'Karitel',total:10,kw_b:184},
+    {id:'elevgk',name:'Elevatória G e K',total:24,kw_b:184},
+  ],
+  rdm1:[
+    {id:'prm01',name:'PRM 01',total:1,kw_b:205.9},
+    {id:'prm02',name:'PRM 02',total:1,kw_b:205.9},
+    {id:'prm03',name:'PRM 03',total:1,kw_b:205.9},
+    {id:'prm04',name:'PRM 04',total:1,kw_b:205.9},
+    {id:'prm05',name:'PRM 05',total:1,kw_b:205.9},
+    {id:'prm06',name:'PRM 06',total:1,kw_b:205.9},
+  ],
+  rdm2:[
+    {id:'prm07',name:'PRM 07',total:1,kw_b:132.4},
+    {id:'prm08',name:'PRM 08',total:1,kw_b:205.9},
+    {id:'prm09',name:'PRM 09',total:1,kw_b:205.9},
+    {id:'prm10',name:'PRM 10',total:1,kw_b:205.9},
+    {id:'prm11',name:'PRM 11',total:1,kw_b:205.9},
+    {id:'prm12',name:'PRM 12',total:1,kw_b:205.9},
+    {id:'prm13',name:'PRM 13',total:1,kw_b:205.9},
+  ]
+};
+
+var CONTRACTS={KM1:9500,KM2:8800,RDM:3800};
+var pvOn={};
+var bmOn={};
+PIVOTS.forEach(function(p){pvOn[p.n]=false;});
+function allSt(){return Object.values(STATIONS).flat();}
+allSt().forEach(function(s){bmOn[s.id]=0;});
+
+// ═══════════════════════════════════════════
+//  BUILD SIDEBAR
+// ═══════════════════════════════════════════
+function buildGrid(containerId, pivots){
+  var el=document.getElementById(containerId);
+  pivots.forEach(function(p){
+    var d=document.createElement('div');
+    d.className='pv-btn';
+    d.id='pvb'+p.n;
+    d.setAttribute('data-setor',p.setor);
+    d.innerHTML='<span class="pv-num">P'+p.n+'</span><span class="pv-kw">'+Math.round(p.kw)+' kW</span>';
+    d.onclick=function(){pvOn[p.n]=!pvOn[p.n];d.classList.toggle('on',pvOn[p.n]);update();};
+    el.appendChild(d);
+  });
+}
+
+function buildPumps(containerId, stations){
+  var el=document.getElementById(containerId);
+  stations.forEach(function(s){
+    var d=document.createElement('div');
+    d.className='pump-card';
+    d.innerHTML=
+      '<div class="pump-head">'+
+        '<div class="pump-name">'+s.name+'</div>'+
+        '<div class="pump-info">'+s.total+' bomba'+(s.total>1?'s':'')+' · '+Math.round(s.kw_b)+' kW/un.</div>'+
+      '</div>'+
+      '<div class="pump-row">'+
+        '<label>Ligadas:</label>'+
+        '<input type="range" min="0" max="'+s.total+'" step="1" value="0" oninput="setBm(\''+s.id+'\',this.value)">'+
+        '<span class="pump-val" id="bv'+s.id+'">0 / 0 kW</span>'+
+      '</div>';
+    el.appendChild(d);
+  });
+}
+
+buildGrid('grid-km1m1',PIVOTS.filter(function(p){return p.setor==='KM1'&&p.mod==='M01';}));
+buildGrid('grid-km1m2',PIVOTS.filter(function(p){return p.setor==='KM1'&&p.mod==='M02';}));
+buildGrid('grid-km2m2',PIVOTS.filter(function(p){return p.setor==='KM2'&&p.mod==='M02';}));
+buildGrid('grid-km2m3',PIVOTS.filter(function(p){return p.setor==='KM2'&&p.mod==='M03';}));
+buildGrid('grid-rdm1',PIVOTS.filter(function(p){return p.mod==='RDM1';}));
+buildGrid('grid-rdm2',PIVOTS.filter(function(p){return p.mod==='RDM2';}));
+buildPumps('pumps-km1m1',STATIONS.km1m1);
+buildPumps('pumps-km2m2',STATIONS.km2m2);
+buildPumps('pumps-rdm1',STATIONS.rdm1);
+buildPumps('pumps-rdm2',STATIONS.rdm2);
+
+// ═══════════════════════════════════════════
+//  TAB SWITCHER
+// ═══════════════════════════════════════════
+function showTab(t, btn){
+  ['km1','km2','rdm'].forEach(function(x){
+    document.getElementById('sec-'+x).classList.toggle('active',x===t);
+  });
+  document.querySelectorAll('.stab').forEach(function(el){el.classList.remove('active');});
+  btn.classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+//  CALC
+// ═══════════════════════════════════════════
+function pvKW(setor){
+  return PIVOTS.filter(function(p){return p.setor===setor&&pvOn[p.n];}).reduce(function(a,p){return a+p.kw;},0);
+}
+function bmKW(ids){
+  return ids.reduce(function(a,id){
+    var s=allSt().find(function(x){return x.id===id;});
+    return a+(s?bmOn[id]*s.kw_b:0);
+  },0);
+}
+
+function calc(){
+  var km1_pv=pvKW('KM1');
+  var km1_bm=bmKW(STATIONS.km1m1.map(function(s){return s.id;}));
+  var km2_pv=pvKW('KM2');
+  var km2_bm=bmKW(STATIONS.km2m2.map(function(s){return s.id;}));
+  var rdm_pv=pvKW('RDM1')+pvKW('RDM2');
+  var rdm_bm=bmKW(STATIONS.rdm1.map(function(s){return s.id;}).concat(STATIONS.rdm2.map(function(s){return s.id;})));
+  return{
+    km1:{pv:km1_pv,bm:km1_bm,total:km1_pv+km1_bm,lim:CONTRACTS.KM1,
+      count:PIVOTS.filter(function(p){return p.setor==='KM1'&&pvOn[p.n];}).length},
+    km2:{pv:km2_pv,bm:km2_bm,total:km2_pv+km2_bm,lim:CONTRACTS.KM2,
+      count:PIVOTS.filter(function(p){return p.setor==='KM2'&&pvOn[p.n];}).length},
+    rdm:{pv:rdm_pv,bm:rdm_bm,total:rdm_pv+rdm_bm,lim:CONTRACTS.RDM,
+      count:PIVOTS.filter(function(p){return(p.setor==='RDM1'||p.setor==='RDM2')&&pvOn[p.n];}).length}
+  };
+}
+
+function statusClass(pct){
+  return pct>100?'danger':pct>90?'warn':'ok';
+}
+
+function fmt(v){return Math.round(v).toLocaleString('pt-BR');}
+
+// ═══════════════════════════════════════════
+//  CHART
+// ═══════════════════════════════════════════
+var myChart;
+function initChart(){
+  var ctx=document.getElementById('main-chart').getContext('2d');
+  myChart=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['KM1','KM2','RDM'],
+      datasets:[
+        {label:'Pivôs',data:[0,0,0],
+          backgroundColor:['rgba(59,130,246,0.7)','rgba(139,92,246,0.7)','rgba(34,197,94,0.7)'],
+          stack:'a',borderRadius:4,borderSkipped:false},
+        {label:'Bombeamento',data:[0,0,0],
+          backgroundColor:['rgba(245,158,11,0.6)','rgba(245,158,11,0.6)','rgba(245,158,11,0.6)'],
+          stack:'a',borderRadius:4,borderSkipped:false},
+        {label:'Limite',data:[9500,8800,3800],
+          type:'line',borderColor:'rgba(239,68,68,0.8)',
+          borderDash:[6,4],borderWidth:2,
+          pointRadius:5,pointBackgroundColor:'#ef4444',
+          backgroundColor:'transparent',fill:false,stack:undefined,order:-1},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:200},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#1a2235',
+          borderColor:'rgba(255,255,255,0.1)',
+          borderWidth:1,
+          titleColor:'#e8edf5',
+          bodyColor:'#6b7a99',
+          callbacks:{
+            label:function(c){return ' '+c.dataset.label+': '+fmt(c.raw)+' kW';}
+          }
+        }
+      },
+      scales:{
+        x:{
+          stacked:true,
+          grid:{display:false},
+          border:{display:false},
+          ticks:{color:'#6b7a99',font:{size:12,weight:'600',family:'Syne'}}
+        },
+        y:{
+          stacked:true,
+          beginAtZero:true,
+          suggestedMax:11000,
+          grid:{color:'rgba(255,255,255,0.04)'},
+          border:{display:false},
+          ticks:{
+            color:'#6b7a99',
+            font:{size:11,family:'DM Mono'},
+            callback:function(v){return v>=1000?(v/1000).toFixed(0)+'k':v;}
+          },
+          title:{display:true,text:'kW instantâneo',color:'#6b7a99',font:{size:11,family:'Inter'}}
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  UPDATE
+// ═══════════════════════════════════════════
+function update(){
+  var e=calc();
+
+  // Chart
+  myChart.data.datasets[0].data=[Math.round(e.km1.pv),Math.round(e.km2.pv),Math.round(e.rdm.pv)];
+  myChart.data.datasets[1].data=[Math.round(e.km1.bm),Math.round(e.km2.bm),Math.round(e.rdm.bm)];
+  myChart.update('none');
+
+  // Gauges
+  updateGauge('km1',e.km1);
+  updateGauge('km2',e.km2);
+  updateGauge('rdm',e.rdm);
+
+  // KPIs
+  var pvTotal=Object.keys(pvOn).filter(function(k){return pvOn[k];}).length;
+  var bmTotal=Object.values(bmOn).reduce(function(a,v){return a+v;},0);
+  var totalKw=e.km1.total+e.km2.total+e.rdm.total;
+  var totalLim=CONTRACTS.KM1+CONTRACTS.KM2+CONTRACTS.RDM;
+  var pct=Math.round(totalKw/totalLim*100);
+  var sc=statusClass(pct);
+  var marg=totalLim-totalKw;
+
+  var kTotal=document.getElementById('kpi-total');
+  kTotal.className='kpi-card kpi-total kpi-'+sc;
+  document.getElementById('kv-total').textContent=fmt(totalKw);
+  document.getElementById('kp-total').textContent=pct+'%';
+  document.getElementById('kv-pvs').textContent=pvTotal;
+  document.getElementById('kv-bms').textContent=bmTotal;
+  document.getElementById('kv-marg').textContent=fmt(Math.max(0,marg));
+
+  // Alert
+  var overContracts=[];
+  if(e.km1.total>CONTRACTS.KM1) overContracts.push('KM1 (+'+fmt(e.km1.total-CONTRACTS.KM1)+' kW)');
+  if(e.km2.total>CONTRACTS.KM2) overContracts.push('KM2 (+'+fmt(e.km2.total-CONTRACTS.KM2)+' kW)');
+  if(e.rdm.total>CONTRACTS.RDM) overContracts.push('RDM (+'+fmt(e.rdm.total-CONTRACTS.RDM)+' kW)');
+  var ab=document.getElementById('alert-banner');
+  if(overContracts.length>0){
+    ab.classList.add('show');
+    document.getElementById('alert-text').innerHTML='<b>MULTA DE ULTRAPASSAGEM:</b> '+overContracts.join(' · ');
+  } else {
+    ab.classList.remove('show');
+  }
+
+  // Pivot chips
+  updateChips(e);
+
+  // Pump summary
+  var activePumps=allSt().filter(function(s){return bmOn[s.id]>0;});
+  var psi=activePumps.map(function(s){
+    return '<span style="font-family:\'DM Mono\',monospace;background:rgba(245,158,11,0.12);color:#f59e0b;border-radius:3px;padding:1px 6px;margin:0 2px;font-size:10px">'+s.name+' ('+bmOn[s.id]+'/'+s.total+')</span>';
+  }).join('');
+  document.getElementById('pump-summary-inline').innerHTML=psi||' <i>nenhuma</i>';
+}
+
+function updateGauge(id, d){
+  var pct=d.lim>0?d.total/d.lim*100:0;
+  var sc=statusClass(pct);
+  var gc=document.getElementById('gc-'+id);
+  gc.className='gauge-card gauge-'+sc;
+  document.getElementById('gb-'+id).textContent=fmt(d.total)+' kW';
+  document.getElementById('gf-'+id).style.width=Math.min(pct,100)+'%';
+  document.getElementById('gd-'+id+'-pv').textContent='Pivôs: '+fmt(d.pv)+' kW';
+  document.getElementById('gd-'+id+'-bm').textContent='Bomb.: '+fmt(d.bm)+' kW';
+  document.getElementById('gd-'+id+'-pct').textContent=Math.round(pct)+'%';
+}
+
+function updateChips(e){
+  function chips(ids, containerClass){
+    var active=PIVOTS.filter(function(p){return ids.indexOf(p.setor)!==-1&&pvOn[p.n];});
+    var el=document.getElementById(containerClass);
+    if(!el) return;
+    if(active.length===0){
+      el.innerHTML='<span class="none-text">nenhum</span>';
+    } else {
+      el.innerHTML=active.map(function(p){
+        return '<span class="pv-chip" onclick="toggleFromChip('+p.n+')">P'+p.n+'</span>';
+      }).join('');
+    }
+  }
+  chips(['KM1'],'chips-km1');
+  chips(['KM2'],'chips-km2');
+  chips(['RDM1','RDM2'],'chips-rdm');
+}
+
+function toggleFromChip(n){
+  pvOn[n]=false;
+  document.getElementById('pvb'+n).classList.remove('on');
+  update();
+}
+
+// ═══════════════════════════════════════════
+//  PUMP SET
+// ═══════════════════════════════════════════
+function setBm(id,v){
+  bmOn[id]=parseInt(v);
+  var st=allSt().find(function(s){return s.id===id;});
+  document.getElementById('bv'+id).textContent=v+' / '+fmt(parseInt(v)*st.kw_b)+' kW';
+  update();
+}
+
+// ═══════════════════════════════════════════
+//  TOGGLE ALL
+// ═══════════════════════════════════════════
+function toggleAll(val){
+  PIVOTS.forEach(function(p){
+    pvOn[p.n]=val;
+    var b=document.getElementById('pvb'+p.n);
+    if(b) b.classList.toggle('on',val);
+  });
+  allSt().forEach(function(s){
+    bmOn[s.id]=val?s.total:0;
+    var el=document.querySelector('input[oninput*="\''+s.id+'\'"]');
+    if(el){
+      el.value=val?s.total:0;
+      document.getElementById('bv'+s.id).textContent=(val?s.total:0)+' / '+fmt((val?s.total:0)*s.kw_b)+' kW';
+    }
+  });
+  update();
+}
+
+// ═══════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════
+function tickClock(){
+  var now=new Date();
+  var h=String(now.getHours()).padStart(2,'0');
+  var m=String(now.getMinutes()).padStart(2,'0');
+  var s=String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent=h+':'+m+':'+s;
+}
+tickClock();
+setInterval(tickClock,1000);
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+initChart();
+update();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(r => console.log('SW registrado:', r.scope))
+      .catch(e => console.log('SW falhou:', e));
+  });
+}
+</script>
+</body>
+</html>
